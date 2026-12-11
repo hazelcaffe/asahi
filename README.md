@@ -120,8 +120,9 @@ When the session ends, the phone locks if its screen was off.
 
 Keys are sent by position, as on a US keyboard. On a Mac, Cmd acts as Ctrl, because that's what Android's shortcuts expect.
 
-The phone's sound plays in the page once you've clicked or typed in it, because browsers only allow sound after that. The
-speaker button in the top bar sends it back to the phone. Paste with your computer's usual shortcut to paste its text on the
+Choose **Audio output** during setup or in the live toolbar. **Computer (USB)** plays the phone's sound in the page once
+you click it. **Phone / Bluetooth** uses Android's selected output, including headphones connected to the phone.
+Paste with your computer's usual shortcut to paste its text on the
 phone, and copy on the phone to put text on your computer's clipboard. Drop files on the desktop to save them in the phone's
 Downloads.
 

@@ -55,6 +55,7 @@ export const SETUP_STEPS: Step[] = ["usb", "authorize", "server", "app", "launch
 export type NetworkState = "off" | "starting" | "connecting" | "up" | "server-lost" | "phone-lost";
 export type DesktopState = "off" | "starting" | "connecting" | "up" | "unavailable" | "ended" | "phone-lost";
 export type LaunchStage = "network" | "desktop";
+export type AudioOutput = "computer" | "phone";
 
 export interface AsahiState {
 	step: Step;
@@ -102,6 +103,8 @@ export interface AsahiState {
 	desktopStatus: DesktopStatus | null;
 	desktopStats: SessionStats | null;
 	hasPicture: boolean;
+	/** The chosen output, even when the browser is waiting for a click to start playback. */
+	audioOutput: AudioOutput;
 	sound: SoundState;
 	/** The desktop at the phone's density, for apps such as Discord, at a little more latency. Remembered. */
 	sharp: boolean;
@@ -345,6 +348,7 @@ export class Controller {
 		desktopStatus: null,
 		desktopStats: null,
 		hasPicture: false,
+		audioOutput: stored(STORED_SOUND) === "off" ? "phone" : "computer",
 		sound: "off",
 		sharp: stored(STORED_SHARP) === "on",
 		sharpDeclined: new Set(),
@@ -1054,12 +1058,16 @@ export class Controller {
 			onStatus: (desktopStatus) => this.update({ desktopStatus }),
 			onStats: (desktopStats) => this.update({ desktopStats }),
 			onFirstFrame: () => this.update({ hasPicture: true }),
-			onAuthenticated: () => this.update({ desktop: "up" }),
+			onAuthenticated: () => {
+				// Reassert phone output on a reconnect, including when the choice changed while unplugged.
+				if (this.state.audioOutput === "phone") this.session?.setSound(false);
+				this.update({ desktop: "up" });
+			},
 			onReplaced: () =>
 				this.endDesktopLink("Another window took over the desktop. Start it here to take it back."),
 			onSound: (sound) => this.update({ sound }),
 		});
-		this.session.setSound(stored(STORED_SOUND) !== "off");
+		this.session.setSound(this.state.audioOutput === "computer");
 		// Read again here, so a choice made in another tab applies too.
 		const sharp = stored(STORED_SHARP) === "on";
 		this.update({ sharp });
@@ -1083,12 +1091,12 @@ export class Controller {
 		this.update({ sharpDeclined: new Set([...this.state.sharpDeclined, app]) });
 	}
 
-	/** Moves the phone's sound here, or back to the phone. From a click, which browsers need before playing sound. */
-	toggleSound() {
-		const { sound } = this.state;
-		const on = sound === "off" || sound === "needs-click";
-		store(STORED_SOUND, on ? "on" : "off");
-		this.session?.setSound(on);
+	/** Stop Android capture for phone/Bluetooth, or start USB playback from the user's gesture. */
+	setAudioOutput(audioOutput: AudioOutput) {
+		const throughUsb = audioOutput === "computer";
+		store(STORED_SOUND, throughUsb ? "on" : "off");
+		this.update({ audioOutput });
+		this.session?.setSound(throughUsb);
 	}
 
 	/** Copies files dropped on the desktop into the phone's Downloads, one at a time. */

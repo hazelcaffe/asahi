@@ -1,10 +1,11 @@
-import { type SoundState, sharpSuggestion, toggleFullscreen } from "@wonderhoy-labs/shinonome";
+import { sharpSuggestion, toggleFullscreen } from "@wonderhoy-labs/shinonome";
 import { formatRate, type LogTotals } from "@wonderhoy-labs/shira";
 import { useEffect, useRef, useState } from "react";
 import type { AppsFrom as AppsFromPlace, AsahiState, Controller } from "../asahi/controller";
 import type { Machine } from "../asahi/minori";
 import { hasDesktop, type MachineSource, machineLabel, SETUP_TITLES, sourceLabel } from "../asahi/sources";
 import { AppsFrom } from "./AppPicker";
+import { AudioOutputPicker } from "./AudioOutputPicker";
 import { SourceIcon } from "./Icons";
 import { NetworkPanel, useLogSnapshot } from "./NetworkPanel";
 
@@ -155,21 +156,13 @@ interface TopBarProps extends Props {
 	canvas: React.RefObject<HTMLCanvasElement | null>;
 }
 
-const SOUND_LABELS: Record<SoundState, string> = {
-	off: "Sound plays on your phone. Play it here",
-	"needs-click": "Click to let this page play your phone's sound",
-	starting: "Moving the sound here",
-	on: "Sound plays here. Move it back to your phone",
-	failed: "Your phone wouldn't share its sound",
-};
-
 const SHARP_LABEL_ON =
 	"Sharp mode is on: the desktop uses your phone's density, which apps like Discord need. Turn it off for the lowest latency";
 const SHARP_LABEL_OFF =
 	"Sharp mode: use your phone's density, which apps like Discord need, at a little more latency. Those apps restart when it turns on";
 
 function TopBar({ controller, state, totals, panelOpen, onTogglePanel, canvas }: TopBarProps) {
-	const { desktop, desktopStats, sound, sharp } = state;
+	const { desktop, desktopStats, sharp } = state;
 	return (
 		<header className="top-bar">
 			<img className="top-bar-logo" src="./logo.webp" alt="" />
@@ -230,14 +223,7 @@ function TopBar({ controller, state, totals, panelOpen, onTogglePanel, canvas }:
 				</span>
 			) : null}
 			{/* Plain titles, because the bar goes away while the pointer's on these and an mdui tooltip can't cope. */}
-			<mdui-button-icon
-				title={SOUND_LABELS[sound]}
-				aria-label={SOUND_LABELS[sound]}
-				disabled={desktop !== "up"}
-				onClick={() => controller.toggleSound()}
-			>
-				{sound === "on" || sound === "starting" ? <mdui-icon-volume-up /> : <mdui-icon-volume-off />}
-			</mdui-button-icon>
+			<AudioOutputPicker controller={controller} state={state} live />
 			<mdui-button-icon
 				title={sharp ? SHARP_LABEL_ON : SHARP_LABEL_OFF}
 				aria-label={sharp ? SHARP_LABEL_ON : SHARP_LABEL_OFF}
