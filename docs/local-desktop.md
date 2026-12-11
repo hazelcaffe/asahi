@@ -3,7 +3,10 @@
 **Hosted preview:** open <https://www.infinitecampus.courses/> in desktop Chrome or Edge with your phone plugged into that computer.
 Choose **Use phone network** for normal apps and audio on the phone's existing Wi-Fi or mobile data. To test the relay
 instead, expand **Test the Wisp relay login**, sign in, launch, and open `http://192.168.0.5:48735/` in the Android browser.
-This preview relay serves only the built-in tone page and its audio file.
+This preview relay serves only the built-in tone page and its audio file; it rejects DNS and ordinary internet traffic.
+While the relay is running, **Use phone network** releases Shira's VPN without closing the desktop. Enable Wi-Fi or
+mobile data on Android to use internet apps. If USB drops, keep the tab open. It retries the same authorized phone for
+up to two minutes, including when the browser doesn't send a fresh USB connect event.
 
 **Troubleshooting the hosted preview:** open **Diagnostics → Share diagnostics** before reproducing a problem. Wait for
 **Uploaded** and send the report ID. Sharing lasts for this tab (including reloads), or until unchecked. Reports contain

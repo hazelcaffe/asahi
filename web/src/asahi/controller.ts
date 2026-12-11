@@ -26,7 +26,15 @@ import {
 import type { AdbSocket } from "@yume-chan/adb";
 import type { AdbDaemonWebUsbDevice } from "@yume-chan/adb-daemon-webusb";
 import type { Phone, PhoneKind } from "../adb/phone";
-import { authorizeUsb, claimUsb, knownPhone, pickPhone, UsbBusyError, type UsbConnection } from "../adb/usb";
+import {
+	authorizeUsb,
+	claimUsb,
+	knownPhone,
+	pickPhone,
+	sameUsbPhone,
+	UsbBusyError,
+	type UsbConnection,
+} from "../adb/usb";
 import { airiKnowsMachines, hasAiri, type LinuxApp, linuxAppIcon, listLinuxApps, machineSource } from "./airi";
 import { hasMinori, listMachines, type Machine, MachineView, type MachineViewState, readyForAiri } from "./minori";
 import { NETWORK_APPS, type NetworkApp, type NetworkRoute } from "./network-apps";
@@ -262,6 +270,14 @@ function devDesktopArgs(): string[] {
 
 const sleep = (millis: number) => new Promise<void>((resolve) => setTimeout(resolve, millis));
 
+async function closeSocket(socket: AdbSocket | null) {
+	try {
+		await socket?.close();
+	} catch {
+		/* A dropped USB transport cannot acknowledge a close. */
+	}
+}
+
 /** Rejects with the message if the promise takes longer than that. */
 function withTimeout<T>(promise: Promise<T>, millis: number, problem: string): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
@@ -386,6 +402,12 @@ export class Controller {
 	/** The device being authorized, so that waiting for the phone's OK can be called off. */
 	private pendingDevice: AdbDaemonWebUsbDevice | null = null;
 	private usingUsb = false;
+	private lastUsb?: AdbDaemonWebUsbDevice;
+	private usbEpoch = 0;
+	private usbAttaching = false;
+	private usbTimer?: ReturnType<typeof setTimeout>;
+	private usbDeadline = 0;
+	private usbDelay = 1000;
 	private readonly networkApks = new Map<string, Uint8Array<ArrayBuffer>>();
 	private shinonomeApk: Uint8Array<ArrayBuffer> | null = null;
 	/** Bumped to cancel whatever setup job is going on. Each one checks it's still current. */
@@ -406,9 +428,12 @@ export class Controller {
 	private desktopOpening: Promise<void> = Promise.resolve();
 
 	constructor() {
-		navigator.usb?.addEventListener("connect", () => void this.onUsbPlugged());
+		navigator.usb?.addEventListener("connect", () => this.scheduleUsbRetry(200));
 		// The phone's told by its sockets closing, if this gets to run. If it doesn't, the pings stop.
-		window.addEventListener("pagehide", () => void this.phone?.close().catch(() => undefined));
+		window.addEventListener("pagehide", () => {
+			this.cancelUsbWork();
+			void this.phone?.close().catch(() => undefined);
+		});
 		exposeDebugApi(
 			() => this.session,
 			import.meta.env.DEV ? (command) => this.requirePhone().shell(command) : undefined,
@@ -445,28 +470,40 @@ export class Controller {
 
 	/** Has to be called straight from a click, because of the browser's list of devices. */
 	async connectUsb() {
+		if (this.usbAttaching || this.phone) return;
+		if (this.state.step === "live" && this.usbDeadline <= Date.now()) this.usbDeadline = Date.now() + 120_000;
+		const epoch = this.usbEpoch;
+		this.usbAttaching = true;
 		this.update({ error: null, notice: null });
 		try {
-			const device = (await knownPhone()) ?? (await pickPhone());
-			if (!device) return;
+			const previous = this.state.step === "live" ? this.lastUsb : undefined;
+			const known = await knownPhone(previous);
+			if (epoch !== this.usbEpoch) return;
+			const device = known ?? (await pickPhone());
+			if (!device || epoch !== this.usbEpoch) return;
+			if (previous && !sameUsbPhone(device, previous))
+				throw new Error("Reconnect the original phone, or end this session to select another one.");
 			this.usingUsb = true;
-			await this.attachUsb(device);
+			await this.attachUsb(device, epoch);
 		} catch (error) {
-			if (error instanceof CancelledError) return;
+			if (error instanceof CancelledError || epoch !== this.usbEpoch) return;
 			if (this.state.step === "authorize") this.update({ step: "usb", usbDevice: null });
 			this.update({ busy: null, error: `Couldn't reach your phone: ${message(error)}` });
+		} finally {
+			this.usbAttaching = false;
 		}
 	}
 
 	/** Tries once more if USB failed, because a phone resets it just after a browser crashes or is closed. */
-	private async attachUsb(device: AdbDaemonWebUsbDevice) {
+	private async attachUsb(device: AdbDaemonWebUsbDevice, epoch: number) {
 		try {
 			await this.attachDevice(device);
 		} catch (error) {
 			if (error instanceof UsbBusyError || error instanceof CancelledError) throw error;
 			console.info("retrying after a USB failure", error);
 			await sleep(USB_RESET_MILLIS);
-			const again = await knownPhone();
+			const again = await knownPhone(device);
+			if (epoch !== this.usbEpoch) throw new CancelledError();
 			if (!again) throw error;
 			await this.attachDevice(again);
 		}
@@ -475,7 +512,10 @@ export class Controller {
 	private async attachDevice(device: AdbDaemonWebUsbDevice) {
 		const job = ++this.job;
 		const connection: UsbConnection = await claimUsb(device);
-		if (job !== this.job) throw new CancelledError();
+		if (job !== this.job) {
+			await device.raw.close().catch(() => undefined);
+			throw new CancelledError();
+		}
 		this.pendingDevice = device;
 		const resuming = this.state.step === "live";
 		if (!resuming) this.update({ step: "authorize", usbDevice: device.name || "Your phone" });
@@ -485,6 +525,7 @@ export class Controller {
 			phone = await authorizeUsb(device, connection);
 		} catch (error) {
 			// Calling it off closes USB, which is what ends the wait.
+			await device.raw.close().catch(() => undefined);
 			if (job !== this.job) throw new CancelledError();
 			throw error;
 		} finally {
@@ -494,15 +535,13 @@ export class Controller {
 			void phone.close().catch(() => undefined);
 			throw new CancelledError();
 		}
+		this.lastUsb = device;
 		await this.attach(phone);
 	}
 
 	/** Stops waiting for the phone's OK, and lets go of USB. */
 	cancelAuthorize() {
-		this.job++;
-		const device = this.pendingDevice;
-		this.pendingDevice = null;
-		void device?.raw.close().catch(() => undefined);
+		this.cancelUsbWork();
 		this.update({ step: "usb", usbDevice: null, busy: null });
 	}
 
@@ -522,14 +561,51 @@ export class Controller {
 		}
 	}
 
-	private async onUsbPlugged() {
-		// Only to carry on after a replug. The first connection is always someone's click.
-		if (!this.usingUsb || this.phone || this.state.step !== "live") return;
+	private cancelUsbWork() {
+		this.usbEpoch++;
+		this.job++;
+		clearTimeout(this.usbTimer);
+		this.usbTimer = undefined;
+		this.usbDeadline = 0;
+		this.lastUsb = undefined;
+		this.usingUsb = false;
+		void this.pendingDevice?.raw.close().catch(() => undefined);
+		this.pendingDevice = null;
+	}
+
+	private scheduleUsbRetry(delay: number) {
+		if (
+			!this.usingUsb ||
+			this.phone ||
+			!this.lastUsb ||
+			this.state.step !== "live" ||
+			Date.now() >= this.usbDeadline
+		)
+			return;
+		clearTimeout(this.usbTimer);
+		this.usbTimer = setTimeout(() => void this.retryUsb(), delay);
+	}
+
+	private async retryUsb() {
+		const epoch = this.usbEpoch;
+		if (this.phone || !this.lastUsb || this.state.step !== "live" || Date.now() >= this.usbDeadline) return;
+		if (this.usbAttaching) {
+			this.scheduleUsbRetry(1000);
+			return;
+		}
+		this.usbAttaching = true;
 		try {
-			const device = await knownPhone();
-			if (device && !this.phone) await this.attachUsb(device);
+			const device = await knownPhone(this.lastUsb);
+			if (device && epoch === this.usbEpoch && !this.phone) await this.attachDevice(device);
 		} catch (error) {
-			this.update({ busy: null, error: `Couldn't reach your phone: ${message(error)}` });
+			if (epoch === this.usbEpoch && !(error instanceof CancelledError))
+				console.info("retrying after a USB failure", error);
+		} finally {
+			this.usbAttaching = false;
+			if (epoch === this.usbEpoch) {
+				this.scheduleUsbRetry(this.usbDelay);
+				this.usbDelay = Math.min(5000, this.usbDelay * 2);
+			}
 		}
 	}
 
@@ -549,6 +625,25 @@ export class Controller {
 		const lost = () => this.onPhoneLost(phone);
 		phone.disconnected.then(lost, lost);
 		this.update({ phone: phone.name, phoneKind: phone.kind, busy: null, error: null });
+		if (this.state.step === "live") {
+			// The same phone already completed setup. Restore the two sockets without probing every app again.
+			try {
+				await Promise.race([
+					this.resume(phone),
+					phone.disconnected.then(() => {
+						throw new CancelledError();
+					}),
+				]);
+				if (this.phone === phone) this.usbDeadline = 0;
+			} catch (error) {
+				if (this.phone === phone) {
+					this.onPhoneLost(phone);
+					await phone.close().catch(() => undefined);
+				}
+				throw error;
+			}
+			return;
+		}
 		void hasMinori(phone).then(
 			(minoriInstalled) => {
 				if (this.phone !== phone) return;
@@ -572,25 +667,31 @@ export class Controller {
 			(error: unknown) => console.warn("couldn't list the phone's packages", error),
 		);
 		try {
-			await this.refreshApp();
+			await Promise.race([
+				this.refreshApp(),
+				phone.disconnected.then(() => {
+					throw new CancelledError();
+				}),
+			]);
 		} catch (error) {
-			this.phone = null;
+			if (this.phone === phone) this.phone = null;
 			void phone.close().catch(() => undefined);
 			throw error;
 		}
-		if (this.state.step === "live") {
-			await this.resume(phone);
-			return;
-		}
-		this.update({ step: "server" });
+		if (this.phone === phone) this.update({ step: "server" });
 	}
 
 	/** Picks the session back up after the cable comes out and goes back in. */
 	private async resume(phone: Phone) {
 		if (this.state.network === "phone-lost" && this.state.appCurrent)
-			void this.runNetwork(true).catch(() => undefined);
+			void this.runNetwork(true).catch((error: unknown) => {
+				if (this.phone === phone && !this.state.phoneNetwork)
+					this.update({ network: "off", error: `Couldn't restore the network: ${message(error)}` });
+			});
 		if (this.state.desktop === "phone-lost") {
-			if (await phone.desktop.isServerRunning()) {
+			const running = await withTimeout(phone.desktop.isServerRunning(), 8000, "USB desktop status timed out.");
+			if (this.phone !== phone || this.state.step !== "live") return;
+			if (running) {
 				this.update({ desktop: "connecting" });
 				void this.openDesktopLink();
 			} else {
@@ -606,6 +707,7 @@ export class Controller {
 		this.closeMachine();
 		if (this.state.step === "live") {
 			this.desktopJob++;
+			this.desktopOpening = Promise.resolve();
 			this.stopNetwork();
 			this.desktopSocket = null;
 			this.session?.detach();
@@ -613,9 +715,15 @@ export class Controller {
 			this.update({
 				phone: null,
 				busy: null,
+				hasPicture: false,
+				desktopStatus: null,
+				desktopStats: null,
 				network: this.state.network === "off" ? "off" : "phone-lost",
 				desktop: desktopWasOn ? "phone-lost" : this.state.desktop,
 			});
+			if (this.usbDeadline === 0) this.usbDeadline = Date.now() + 120_000;
+			this.usbDelay = 1000;
+			this.scheduleUsbRetry(1000);
 			return;
 		}
 		this.stopNetwork();
@@ -739,7 +847,9 @@ export class Controller {
 	}
 
 	private async refreshApp(): Promise<AppInfo> {
-		const app = await this.requirePhone().network.appInfo();
+		const phone = this.requirePhone();
+		const app = await phone.network.appInfo();
+		if (this.phone !== phone) throw new CancelledError();
 		this.update({ app, appCurrent: this.appIsCurrent(app) });
 		return app;
 	}
@@ -841,6 +951,26 @@ export class Controller {
 		this.credentials = null;
 		this.update({ phoneNetwork: true, serverLabel: "phone Wi-Fi / mobile data", serverMessage: null });
 		this.openLaunchStep();
+	}
+
+	/** Release Shira's VPN without stopping the separate USB desktop session. */
+	switchToPhoneNetwork() {
+		if (this.state.step !== "live" || this.state.phoneNetwork || !this.phone) return;
+		const link = this.link;
+		this.link = null;
+		link?.deactivate();
+		this.credentials = null;
+		this.serverUrl = null;
+		this.update({
+			phoneNetwork: true,
+			network: "off",
+			serverLabel: "phone Wi-Fi / mobile data",
+			serverMessage: null,
+			wispVersion: null,
+			udp: false,
+			busy: null,
+			error: null,
+		});
 	}
 
 	private openLaunchStep() {
@@ -1159,7 +1289,7 @@ export class Controller {
 
 	releaseCanvas() {
 		this.desktopJob++;
-		void this.desktopSocket?.close();
+		void closeSocket(this.desktopSocket);
 		this.desktopSocket = null;
 		this.session?.dispose();
 		this.session = null;
@@ -1188,11 +1318,15 @@ export class Controller {
 			opened();
 		}
 		if (job !== this.desktopJob) {
-			void socket.close();
+			void closeSocket(socket);
 			return;
 		}
 		this.desktopSocket = socket;
-		await runDesktopLink(socket, session, () => job === this.desktopJob);
+		try {
+			await runDesktopLink(socket, session, () => job === this.desktopJob);
+		} catch (error) {
+			if (job === this.desktopJob) console.info("the link to the phone ended", error);
+		}
 		if (job === this.desktopJob) void this.onDesktopLinkEnded(phone);
 	}
 
@@ -1209,7 +1343,6 @@ export class Controller {
 			}
 		} catch (error) {
 			console.info("the phone went away while reconnecting", error);
-			return;
 		}
 		await sleep(RECONNECT_MILLIS);
 		if (job === this.desktopJob && this.phone === phone) void this.openDesktopLink();
@@ -1218,7 +1351,7 @@ export class Controller {
 	/** Lets go of the link to Shinonome's server, and stops any reconnecting. The server itself keeps running. */
 	private dropDesktopLink() {
 		this.desktopJob++;
-		void this.desktopSocket?.close();
+		void closeSocket(this.desktopSocket);
 		this.desktopSocket = null;
 		this.session?.detach();
 	}
@@ -1420,12 +1553,12 @@ export class Controller {
 	/** Ends the desktop and the network, and hands USB back so adb and other tools can use the phone again. */
 	endSession() {
 		const phone = this.phone;
+		this.cancelUsbWork();
 		this.session?.stop();
 		const link = this.link;
 		this.link = null;
 		link?.deactivate();
 		this.phone = null;
-		this.job++;
 		this.desktopJob++;
 		this.closeMachine();
 		this.update({

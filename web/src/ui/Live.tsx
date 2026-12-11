@@ -2,6 +2,7 @@ import { sharpSuggestion, toggleFullscreen } from "@wonderhoy-labs/shinonome";
 import { formatRate, type LogTotals } from "@wonderhoy-labs/shira";
 import { useEffect, useRef, useState } from "react";
 import type { AppsFrom as AppsFromPlace, AsahiState, Controller } from "../asahi/controller";
+import { publicPreview } from "../asahi/controller";
 import type { Machine } from "../asahi/minori";
 import { hasDesktop, type MachineSource, machineLabel, SETUP_TITLES, sourceLabel } from "../asahi/sources";
 import { AppsFrom } from "./AppPicker";
@@ -111,6 +112,18 @@ export function Live({ controller, state }: Props) {
 					canvas={canvas}
 				/>
 			)}
+			{publicPreview && !fullscreen && !state.phoneNetwork ? (
+				<div className="test-network-note">
+					<span>Audio-test relay only. Internet apps and DNS need your phone’s Wi-Fi or mobile data.</span>
+					<mdui-button
+						variant="tonal"
+						disabled={!state.phone}
+						onClick={() => controller.switchToPhoneNetwork()}
+					>
+						Use phone network
+					</mdui-button>
+				</div>
+			) : null}
 			<div className="live-body">
 				<div className="screen-area" ref={area}>
 					{/* Stays on the page while a machine is shown, so the Pixel's desktop picks up where it was. */}
@@ -547,7 +560,7 @@ function ScreenMessage({ controller, state }: Props) {
 				<p>
 					{state.phoneKind === "adb-server"
 						? "Connect it again from the start."
-						: "Plug it back in and this carries on by itself. Your desktop waits for two minutes."}
+						: "Keep this tab open and unlock your phone. For two minutes, Asahi retries the same phone automatically. If it stays disconnected, reconnect the USB cable and click Connect phone."}
 				</p>
 				<div className="actions">
 					{state.phoneKind === "usb" ? (

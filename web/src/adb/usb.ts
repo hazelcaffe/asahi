@@ -22,10 +22,23 @@ export async function pickPhone(): Promise<AdbDaemonWebUsbDevice | null> {
 	return (await manager?.requestDevice()) ?? null;
 }
 
-/** A phone this site's already been allowed to use, if there's exactly one plugged in. */
-export async function knownPhone(): Promise<AdbDaemonWebUsbDevice | null> {
+export function sameUsbPhone(a: AdbDaemonWebUsbDevice, b: AdbDaemonWebUsbDevice): boolean {
+	return (
+		a.raw === b.raw ||
+		Boolean(
+			a.raw.serialNumber &&
+				a.raw.serialNumber === b.raw.serialNumber &&
+				a.raw.vendorId === b.raw.vendorId &&
+				a.raw.productId === b.raw.productId,
+		)
+	);
+}
+
+/** Reconnect only to the original phone. Devices without a serial must still have the same WebUSB handle. */
+export async function knownPhone(previous?: AdbDaemonWebUsbDevice): Promise<AdbDaemonWebUsbDevice | null> {
 	const devices = (await manager?.getDevices()) ?? [];
-	return devices.length === 1 ? (devices[0] ?? null) : null;
+	const matches = previous ? devices.filter((device) => sameUsbPhone(previous, device)) : devices;
+	return matches.length === 1 ? (matches[0] ?? null) : null;
 }
 
 export class UsbBusyError extends Error {

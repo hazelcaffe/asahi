@@ -680,6 +680,20 @@ p.motd {
 	flex: 1;
 }
 
+.test-network-note {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 4px 12px;
+	background: rgb(var(--mdui-color-surface-container));
+	font-size: 13px;
+}
+.test-network-note mdui-button {
+	flex: none;
+	height: 30px;
+}
+
 .diagnostics {
 	position: relative;
 }
