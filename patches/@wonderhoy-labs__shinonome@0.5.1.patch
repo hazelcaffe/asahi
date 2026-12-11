@@ -1,0 +1,14 @@
+diff --git a/dist/index.js b/dist/index.js
+index 9d088ec3fd8369900467def979a180d4bb788462..e4fb16932f1f6acface0a5260c2271767f7ee5dc 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1106,7 +1106,8 @@ var DesktopSession = class {
+ 		this.decoder.configure({
+ 			codec: this.codecString,
+ 			optimizeForLatency: true,
+-			hardwareAcceleration: "prefer-hardware"
++			// Let WebCodecs use its hardware path when available and software otherwise.
++			hardwareAcceleration: "no-preference"
+ 		});
+ 		this.frameTimes.clear();
+ 		this.waitingForKey = true;

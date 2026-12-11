@@ -80,7 +80,9 @@ export function Live({ controller, state }: Props) {
 	// With no desktop there's nothing else to show, so the network fills the screen.
 	const noDesktop = state.desktop === "unavailable";
 	const [panelOpen, setPanelOpen] = useState(false);
-	const snapshot = useLogSnapshot(controller, false);
+	const showPanel = noDesktop || panelOpen;
+	// The toolbar needs rates, not a copy of every connection on each update.
+	const snapshot = useLogSnapshot(controller, !showPanel || fullscreen);
 	const area = useRef<HTMLDivElement>(null);
 	const machine = state.source.kind === "machine" ? state.source : null;
 	const dragging = useFileDrop(
@@ -94,7 +96,6 @@ export function Live({ controller, state }: Props) {
 		return () => controller.releaseCanvas();
 	}, [controller]);
 
-	const showPanel = noDesktop || panelOpen;
 	return (
 		<main className={`live mdui-theme-dark ${noDesktop ? "live-no-desktop" : ""}`}>
 			{/* Fullscreen is all desktop. The browser says how to leave, by holding Esc. */}

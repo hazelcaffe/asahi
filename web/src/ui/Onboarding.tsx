@@ -21,6 +21,7 @@ import {
 	setupOf,
 } from "../asahi/sources";
 import { AppsFrom } from "./AppPicker";
+import { HeadphoneCheck } from "./HeadphoneCheck";
 import { SetupIcon } from "./Icons";
 
 interface Props {
@@ -102,8 +103,9 @@ function Hero() {
 					Android's desktop mode with windows and a taskbar, the phone's own screen, or one app alone, with
 					your mouse and keyboard.
 				</Feature>
-				<Feature icon={<mdui-icon-terminal />} title="Linux too">
-					One Linux app from Airi, or a Minori machine's desktop or console, right beside Android.
+				<Feature icon={<mdui-icon-volume-up />} title="Phone audio over USB">
+					Your Android apps play through the computer’s sound output. The speaker button moves playback back
+					to the phone.
 				</Feature>
 				<Feature icon={<mdui-icon-public />} title="Internet over USB">
 					{computerRouteAvailable
@@ -114,6 +116,7 @@ function Hero() {
 					No root, no adb and no drivers. Chrome or Edge on any computer will do.
 				</Feature>
 			</ul>
+			<HeadphoneCheck />
 		</section>
 	);
 }

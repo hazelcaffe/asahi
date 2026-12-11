@@ -239,6 +239,9 @@ function storedSource(): Source {
 }
 
 function defaultServer(): string {
+	if (!import.meta.env.DEV && location.hostname === "127.0.0.1" && location.port === "48731") {
+		return "ws://127.0.0.1:48731/w/";
+	}
 	if (import.meta.env.DEV) {
 		const scheme = location.protocol === "https:" ? "wss:" : "ws:";
 		return `${scheme}//${location.host}/wisp/`;

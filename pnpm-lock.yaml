@@ -187,6 +187,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@wonderhoy-labs/shinonome@0.5.1': b3a2e9aa47981025c949c1d6b4d6afb18db4e802dfd41590112df0a4d3661a20
+
 importers:
 
   .:
@@ -238,7 +241,7 @@ importers:
         version: https://github.com/wonderhoy-labs/shiho/releases/download/v0.2.0/wonderhoy-labs-shiho-0.2.0.tgz(@wonderhoy-labs/shira@https://github.com/wonderhoy-labs/shira/releases/download/v0.4.0/wonderhoy-labs-shira-0.4.0.tgz(@mercuryworkshop/wisp-js@https://codeload.github.com/wonderhoy-labs/wisp-js/tar.gz/960fa6b995d3b210d77fd81e99435aa7cf555721))(@yume-chan/adb@2.6.4)(@yume-chan/stream-extra@2.6.1)
       '@wonderhoy-labs/shinonome':
         specifier: https://github.com/wonderhoy-labs/shinonome/releases/download/v0.5.1/wonderhoy-labs-shinonome-0.5.1.tgz
-        version: https://github.com/wonderhoy-labs/shinonome/releases/download/v0.5.1/wonderhoy-labs-shinonome-0.5.1.tgz
+        version: https://github.com/wonderhoy-labs/shinonome/releases/download/v0.5.1/wonderhoy-labs-shinonome-0.5.1.tgz(patch_hash=b3a2e9aa47981025c949c1d6b4d6afb18db4e802dfd41590112df0a4d3661a20)
       '@wonderhoy-labs/shira':
         specifier: https://github.com/wonderhoy-labs/shira/releases/download/v0.4.0/wonderhoy-labs-shira-0.4.0.tgz
         version: https://github.com/wonderhoy-labs/shira/releases/download/v0.4.0/wonderhoy-labs-shira-0.4.0.tgz(@mercuryworkshop/wisp-js@https://codeload.github.com/wonderhoy-labs/wisp-js/tar.gz/960fa6b995d3b210d77fd81e99435aa7cf555721)
@@ -1428,7 +1431,7 @@ snapshots:
       wbn: 0.0.10
       wbn-sign: 0.3.3
 
-  '@wonderhoy-labs/shinonome@https://github.com/wonderhoy-labs/shinonome/releases/download/v0.5.1/wonderhoy-labs-shinonome-0.5.1.tgz':
+  '@wonderhoy-labs/shinonome@https://github.com/wonderhoy-labs/shinonome/releases/download/v0.5.1/wonderhoy-labs-shinonome-0.5.1.tgz(patch_hash=b3a2e9aa47981025c949c1d6b4d6afb18db4e802dfd41590112df0a4d3661a20)':
     dependencies:
       '@yume-chan/adb': 2.6.4
       '@yume-chan/android-bin': 2.1.0

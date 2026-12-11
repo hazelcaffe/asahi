@@ -4,3 +4,6 @@ packages:
 # Install scripts are off unless a package is allowed here. bufferutil only speeds up ws, which works without it.
 allowBuilds:
   bufferutil: false
+
+patchedDependencies:
+  '@wonderhoy-labs/shinonome@0.5.1': patches/@wonderhoy-labs__shinonome@0.5.1.patch

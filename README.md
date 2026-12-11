@@ -34,6 +34,8 @@ once Asahi is installed as an Isolated Web App.
 
 ## What you need
 
+Using this fork's local Windows/WSL deployment? See the [USB desktop quick start and test results](docs/local-desktop.md).
+
 - A phone whose Android build can put the desktop on a virtual display. Android 17 on the Pixel 10 Pro can. If yours gets
   refused, turn on **Enable desktop experience features** in Developer options and reboot. Phones that can't still get the
   network part, on Android 10 or newer.
