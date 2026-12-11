@@ -1,0 +1,19 @@
+[Unit]
+Description=Asahi private diagnostics collector
+After=network.target
+
+[Service]
+User=asahi-diag
+Group=asahi-diag
+ExecStart=/usr/local/lib/asahi-preview/asahi-diagnostics
+Restart=on-failure
+StateDirectory=asahi-diagnostics
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+MemoryMax=128M
+TasksMax=32
+LimitNOFILE=256
+
+[Install]
+WantedBy=multi-user.target

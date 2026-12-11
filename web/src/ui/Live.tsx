@@ -6,6 +6,7 @@ import type { Machine } from "../asahi/minori";
 import { hasDesktop, type MachineSource, machineLabel, SETUP_TITLES, sourceLabel } from "../asahi/sources";
 import { AppsFrom } from "./AppPicker";
 import { AudioOutputPicker } from "./AudioOutputPicker";
+import { Diagnostics } from "./Diagnostics";
 import { SourceIcon } from "./Icons";
 import { NetworkPanel, useLogSnapshot } from "./NetworkPanel";
 
@@ -224,6 +225,7 @@ function TopBar({ controller, state, totals, panelOpen, onTogglePanel, canvas }:
 			) : null}
 			{/* Plain titles, because the bar goes away while the pointer's on these and an mdui tooltip can't cope. */}
 			<AudioOutputPicker controller={controller} state={state} live />
+			<Diagnostics />
 			<mdui-button-icon
 				title={sharp ? SHARP_LABEL_ON : SHARP_LABEL_OFF}
 				aria-label={sharp ? SHARP_LABEL_ON : SHARP_LABEL_OFF}

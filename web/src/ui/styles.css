@@ -680,6 +680,36 @@ p.motd {
 	flex: 1;
 }
 
+.diagnostics {
+	position: relative;
+}
+.diagnostics summary {
+	cursor: pointer;
+	padding: 6px;
+	font-size: 14px;
+}
+.diagnostics > div {
+	position: absolute;
+	top: 100%;
+	right: 0;
+	width: min(300px, 85vw);
+	z-index: 20;
+	padding: 0 16px 10px;
+	border: 1px solid rgb(var(--mdui-color-outline));
+	border-radius: 10px;
+	background: rgb(var(--mdui-color-surface));
+	color: rgb(var(--mdui-color-on-surface));
+	font-size: 14px;
+	line-height: 1.5;
+	white-space: normal;
+}
+.diagnostics label {
+	cursor: pointer;
+}
+.diagnostics code {
+	user-select: all;
+}
+
 .audio-output,
 .audio-output label {
 	display: inline-flex;

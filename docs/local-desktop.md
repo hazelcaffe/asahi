@@ -1,9 +1,16 @@
 # Local USB desktop
 
-**Hosted preview:** open <https://asahi.yuri.llc/> in desktop Chrome or Edge with your phone plugged into that computer.
+**Hosted preview:** open <https://www.infinitecampus.courses/> in desktop Chrome or Edge with your phone plugged into that computer.
 Choose **Use phone network** for normal apps and audio on the phone's existing Wi-Fi or mobile data. To test the relay
 instead, expand **Test the Wisp relay login**, sign in, launch, and open `http://192.168.0.5:48735/` in the Android browser.
 This preview relay serves only the built-in tone page and its audio file.
+
+**Troubleshooting the hosted preview:** open **Diagnostics → Share diagnostics** before reproducing a problem. Wait for
+**Uploaded** and send the report ID. Sharing lasts for this tab (including reloads), or until unchecked. Reports contain
+only categorized console events and errors, source coordinates when available, and setup/media state changes. No raw
+console arguments, account credentials, clipboard, browsing destinations, or phone content are uploaded. The server
+keeps up to 4096 batches for at most 48 hours (cleanup every minute). There is no public report lookup endpoint.
+An operator on CT 103 can run `/usr/local/lib/asahi-preview/asahi-diagnostics REPORT_ID` to read one report.
 
 Open `http://127.0.0.1:48731/` in Chrome or Edge on the Windows PC where the phone is plugged in.
 WSL serves this build on loopback. The page itself does not require a login.

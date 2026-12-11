@@ -96,7 +96,12 @@ function Hero({ controller, state }: Props) {
 			<div className="hero-art">
 				<img src="./logo.webp" alt="" width={136} height={136} />
 			</div>
-			<h1>Your whole phone, in a browser tab</h1>
+			<h1>{publicPreview ? "Asahi · Android desktop over USB" : "Your whole phone, in a browser tab"}</h1>
+			{publicPreview ? (
+				<p>
+					Personal Android test site. It is independent of Infinite Campus and does not use school accounts.
+				</p>
+			) : null}
 			<p className="hero-lead">
 				Asahi lets you use your phone from this tab: Android's desktop or its own screen, any of its apps, and
 				the Linux apps and machines it runs. The phone gets online through the same cable, even with Wi-Fi and

@@ -47,7 +47,7 @@ export type { NetworkRoute };
 
 /** Whether this page can open connections itself, which only the installed Isolated Web App can. */
 export const computerRouteAvailable = isDirectSocketsAvailable();
-export const publicPreview = location.hostname === "asahi.yuri.llc";
+export const publicPreview = location.hostname === "www.infinitecampus.courses";
 
 /** The onboarding, in order, and then the session itself. */
 export type Step = "usb" | "authorize" | "server" | "app" | "launch" | "live";

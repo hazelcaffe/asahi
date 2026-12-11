@@ -1,15 +1,15 @@
-asahi.yuri.llc {
+www.infinitecampus.courses {
 	encode zstd gzip
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		Permissions-Policy "usb=(self), microphone=(), camera=()"
-		Content-Security-Policy "frame-ancestors 'none'; connect-src 'self' wss://asahi.yuri.llc; object-src 'none'; base-uri 'none'; form-action 'self'"
+		Content-Security-Policy "frame-ancestors 'none'; connect-src 'self' wss://www.infinitecampus.courses; object-src 'none'; base-uri 'none'; form-action 'self'"
 	}
 	@session {
 		method GET
 		path /w/
-		header Origin https://asahi.yuri.llc
+		header Origin https://www.infinitecampus.courses
 		header Upgrade websocket
 		header Sec-WebSocket-Protocol wisp-v2
 	}
@@ -18,6 +18,17 @@ asahi.yuri.llc {
 	}
 	handle /w/* {
 		respond "A signed-in Asahi test session is required." 403
+	}
+	handle /api/diagnostics {
+		request_body {
+			max_size 8KiB
+		}
+		header Cache-Control "no-store"
+		reverse_proxy 127.0.0.1:48736 {
+			request_buffers 8KiB
+			header_up -Cookie
+			header_up -Authorization
+		}
 	}
 	handle {
 		root * /srv/asahi-preview/web
