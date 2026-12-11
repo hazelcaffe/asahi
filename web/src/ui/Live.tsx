@@ -79,9 +79,9 @@ export function Live({ controller, state }: Props) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const fullscreen = useIsFullscreen();
 	// With no desktop there's nothing else to show, so the network fills the screen.
-	const noDesktop = state.desktop === "unavailable";
+	const noDesktop = state.desktop === "unavailable" && !state.phoneNetwork;
 	const [panelOpen, setPanelOpen] = useState(false);
-	const showPanel = noDesktop || panelOpen;
+	const showPanel = !state.phoneNetwork && (noDesktop || panelOpen);
 	// The toolbar needs rates, not a copy of every connection on each update.
 	const snapshot = useLogSnapshot(controller, !showPanel || fullscreen);
 	const area = useRef<HTMLDivElement>(null);
@@ -106,7 +106,7 @@ export function Live({ controller, state }: Props) {
 					state={state}
 					totals={snapshot.totals}
 					panelOpen={showPanel}
-					onTogglePanel={noDesktop ? undefined : () => setPanelOpen(!panelOpen)}
+					onTogglePanel={noDesktop || state.phoneNetwork ? undefined : () => setPanelOpen(!panelOpen)}
 					canvas={canvas}
 				/>
 			)}
@@ -192,7 +192,7 @@ function TopBar({ controller, state, totals, panelOpen, onTogglePanel, canvas }:
 			<StatusChip
 				light={networkLight(state)}
 				icon={<mdui-icon-public />}
-				label={networkLabel(state)}
+				label={state.phoneNetwork ? "Phone network" : networkLabel(state)}
 				onClick={onTogglePanel}
 				selected={panelOpen}
 			>
@@ -208,7 +208,7 @@ function TopBar({ controller, state, totals, panelOpen, onTogglePanel, canvas }:
 				<span className="top-bar-error" role="alert" title={state.error}>
 					<mdui-icon-error-outline />
 					<span className="ellipsis">{state.error}</span>
-					{state.network === "off" && state.phone ? (
+					{!state.phoneNetwork && state.network === "off" && state.phone ? (
 						<button
 							type="button"
 							className="top-bar-error-action"

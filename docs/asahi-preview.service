@@ -1,0 +1,20 @@
+[Unit]
+Description=Asahi single-destination Wisp audio test
+After=network.target
+
+[Service]
+User=asahi-preview
+Group=caddy
+ExecStart=/usr/local/lib/asahi-preview/epoxy-server --format json /etc/asahi-preview/relay.json
+RuntimeDirectory=asahi-preview
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=on-failure
+NoNewPrivileges=true
+MemoryMax=128M
+TasksMax=40
+LimitNOFILE=512
+Environment=TOKIO_WORKER_THREADS=2
+
+[Install]
+WantedBy=multi-user.target

@@ -7,6 +7,7 @@ import {
 	capabilities,
 	computerRouteAvailable,
 	type LaunchStage,
+	publicPreview,
 	readyToLaunch,
 	SETUP_STEPS,
 	type Step,
@@ -62,11 +63,13 @@ export function Onboarding({ controller, state }: Props) {
 					<StepItem
 						step="app"
 						state={state}
-						title="Install the app"
+						title={state.phoneNetwork ? "Network app not needed" : "Install the app"}
 						summary={
-							state.app?.versionName ? `${controller.networkApp.name} ${state.app.versionName}` : null
+							!state.phoneNetwork && state.app?.versionName
+								? `${controller.networkApp.name} ${state.app.versionName}`
+								: null
 						}
-						onChange={() => controller.goBack("app")}
+						onChange={state.phoneNetwork ? undefined : () => controller.goBack("app")}
 					>
 						<AppStep controller={controller} state={state} />
 					</StepItem>
@@ -296,6 +299,30 @@ function AuthorizeStep({ controller, state }: Props) {
 }
 
 function ServerStep({ controller, state }: Props) {
+	if (publicPreview)
+		return (
+			<>
+				<p>
+					To test your Android apps and audio, keep using the phone’s Wi-Fi or mobile data. The picture,
+					controls and sound travel over USB.
+				</p>
+				<mdui-button
+					variant="filled"
+					disabled={state.checkingServer}
+					onClick={() => controller.choosePhoneNetwork()}
+				>
+					Use phone network
+				</mdui-button>
+				<details>
+					<summary>Test the Wisp relay login</summary>
+					<p>
+						This relay connects only to the audio test page at <code>http://192.168.0.5:48735/</code>. Open
+						it in Chrome on Android after launching.
+					</p>
+					<WispForm controller={controller} state={state} />
+				</details>
+			</>
+		);
 	return (
 		<>
 			<p>Your phone's traffic goes out through Shira and a Wisp server, or through Shiho and this computer.</p>
@@ -461,10 +488,12 @@ function WispForm({ controller, state }: Props) {
 	const recent = state.recentServers.filter((url) => url !== state.serverInput);
 	return (
 		<>
-			<p>
-				A Wisp server carries your phone's traffic out to the internet. Everything your phone does goes through
-				it, so use one you run yourself or trust.
-			</p>
+			{publicPreview ? null : (
+				<p>
+					A Wisp server carries your phone's traffic out to the internet. Everything your phone does goes
+					through it, so use one you run yourself or trust.
+				</p>
+			)}
 			<form
 				className="server-form"
 				onSubmit={(event) => {
@@ -474,6 +503,7 @@ function WispForm({ controller, state }: Props) {
 			>
 				<mdui-text-field
 					label="Wisp server"
+					readonly={publicPreview}
 					placeholder="wss://example.com/wisp/"
 					value={state.serverInput}
 					variant="outlined"
@@ -719,6 +749,7 @@ function LaunchStep({ controller, state }: Props) {
 		},
 		{ stage: "desktop", icon: <SetupIcon setup={setupOf(state.source)} />, ...show },
 	];
+	if (state.phoneNetwork) items.shift();
 	const stageIndex = items.findIndex((item) => item.stage === state.launchStage);
 	return (
 		<>

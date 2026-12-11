@@ -1,5 +1,10 @@
 # Local USB desktop
 
+**Hosted preview:** open <https://asahi.yuri.llc/> in desktop Chrome or Edge with your phone plugged into that computer.
+Choose **Use phone network** for normal apps and audio on the phone's existing Wi-Fi or mobile data. To test the relay
+instead, expand **Test the Wisp relay login**, sign in, launch, and open `http://192.168.0.5:48735/` in the Android browser.
+This preview relay serves only the built-in tone page and its audio file.
+
 Open `http://127.0.0.1:48731/` in Chrome or Edge on the Windows PC where the phone is plugged in.
 WSL serves this build on loopback. The page itself does not require a login.
 

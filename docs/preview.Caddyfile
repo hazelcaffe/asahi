@@ -1,0 +1,35 @@
+asahi.yuri.llc {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "usb=(self), microphone=(), camera=()"
+		Content-Security-Policy "frame-ancestors 'none'; connect-src 'self' wss://asahi.yuri.llc; object-src 'none'; base-uri 'none'; form-action 'self'"
+	}
+	@session {
+		method GET
+		path /w/
+		header Origin https://asahi.yuri.llc
+		header Upgrade websocket
+		header Sec-WebSocket-Protocol wisp-v2
+	}
+	handle @session {
+		reverse_proxy unix//run/asahi-preview/epoxy.sock
+	}
+	handle /w/* {
+		respond "A signed-in Asahi test session is required." 403
+	}
+	handle {
+		root * /srv/asahi-preview/web
+		@entry path / /index.html /sw.js
+		header @entry Cache-Control "no-cache, no-transform"
+		file_server
+	}
+}
+
+# Only destination accepted by the preview relay. It serves one static page and a tone.
+http://192.168.0.5:48735 {
+	bind 192.168.0.5
+	root * /srv/asahi-preview/fixture
+	file_server
+}

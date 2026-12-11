@@ -47,6 +47,7 @@ export type { NetworkRoute };
 
 /** Whether this page can open connections itself, which only the installed Isolated Web App can. */
 export const computerRouteAvailable = isDirectSocketsAvailable();
+export const publicPreview = location.hostname === "asahi.yuri.llc";
 
 /** The onboarding, in order, and then the session itself. */
 export type Step = "usb" | "authorize" | "server" | "app" | "launch" | "live";
@@ -70,6 +71,7 @@ export interface AsahiState {
 	 * computer itself through Shiho's Direct Sockets. Remembered.
 	 */
 	route: NetworkRoute;
+	phoneNetwork: boolean;
 	serverInput: string;
 	username: string;
 	/** Show the login fields, because the server asked or someone asked for them. */
@@ -242,6 +244,7 @@ function storedSource(): Source {
 }
 
 function defaultServer(): string {
+	if (publicPreview) return `wss://${location.host}/w/`;
 	if (!import.meta.env.DEV && location.hostname === "127.0.0.1" && location.port === "48731") {
 		return "ws://127.0.0.1:48731/w/";
 	}
@@ -324,9 +327,10 @@ export class Controller {
 		phone: null,
 		phoneKind: null,
 		serverInput: defaultServer(),
-		username: stored(STORED_USERNAME),
-		loginNeeded: false,
+		username: stored(STORED_USERNAME) || (publicPreview ? "hazel" : ""),
+		loginNeeded: publicPreview,
 		route: storedRoute(),
+		phoneNetwork: false,
 		serverLabel: null,
 		serverMessage: null,
 		checkingServer: false,
@@ -635,7 +639,7 @@ export class Controller {
 		// On the site, Shiho can be picked to see how to set it up, but isn't remembered, because it can't run here.
 		if (route === "wisp" || computerRouteAvailable) store(STORED_ROUTE, route);
 		const changed = route !== this.state.route;
-		this.update({ route, error: null });
+		this.update({ route, phoneNetwork: false, error: null });
 		this.phone?.switchNetworkApp(NETWORK_APPS[route].link);
 		// The other route has another app, which the next step looks at afresh.
 		if (changed) this.update({ app: null, appCurrent: false, offerUninstall: false });
@@ -662,7 +666,7 @@ export class Controller {
 
 	/** Checks the address really is a Wisp server that'll have us, by connecting to it. */
 	async chooseServer(password: string) {
-		const normalized = normalizeServerUrl(this.state.serverInput);
+		const normalized = normalizeServerUrl(publicPreview ? defaultServer() : this.state.serverInput);
 		if ("problem" in normalized) {
 			this.update({ error: normalized.problem });
 			return;
@@ -720,7 +724,7 @@ export class Controller {
 		const order = SETUP_STEPS.indexOf(step);
 		if (order >= SETUP_STEPS.indexOf(this.state.step)) return;
 		this.job++;
-		this.update({ step, error: null, installManually: false });
+		this.update({ step, error: null, installManually: false, phoneNetwork: false });
 	}
 
 	// Step 4: the app. Nothing's installed unless someone asks.
@@ -828,6 +832,18 @@ export class Controller {
 
 	confirmApp() {
 		if (!this.state.appCurrent) return;
+		this.openLaunchStep();
+	}
+
+	choosePhoneNetwork() {
+		if (!this.phone || this.state.step !== "server" || this.state.checkingServer) return;
+		this.serverUrl = null;
+		this.credentials = null;
+		this.update({ phoneNetwork: true, serverLabel: "phone Wi-Fi / mobile data", serverMessage: null });
+		this.openLaunchStep();
+	}
+
+	private openLaunchStep() {
 		this.update({ step: "launch", error: null, notice: null });
 		if (this.state.minoriInstalled && this.state.machines === null) void this.loadMachines();
 		this.loadForSetup(this.state.setup);
@@ -894,9 +910,14 @@ export class Controller {
 	async launch() {
 		if (!readyToLaunch(this.state)) return;
 		const job = ++this.job;
-		this.update({ launchStage: "network", error: null, notice: null, busy: null });
+		this.update({
+			launchStage: this.state.phoneNetwork ? "desktop" : "network",
+			error: null,
+			notice: null,
+			busy: null,
+		});
 		try {
-			await this.runNetwork(true);
+			if (!this.state.phoneNetwork) await this.runNetwork(true);
 			if (job !== this.job) return;
 			this.update({ launchStage: "desktop", busy: null, appsFrom: null });
 			if (shinonomeMode(this.state.source)) {
@@ -938,6 +959,7 @@ export class Controller {
 	 * running, because anything else would turn the network back on after someone turned it off.
 	 */
 	private runNetwork(startApp: boolean): Promise<void> {
+		if (this.state.phoneNetwork) return Promise.reject(new Error("This session uses your phone’s own network."));
 		this.stopNetwork();
 		const phone = this.requirePhone();
 		const serverUrl = this.serverUrl;
@@ -1408,6 +1430,7 @@ export class Controller {
 		this.closeMachine();
 		this.update({
 			step: "usb",
+			phoneNetwork: false,
 			phone: null,
 			usbDevice: null,
 			launchStage: null,
